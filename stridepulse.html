@@ -1,0 +1,2048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0b0f14">
+  <title>StridePulse — Elliptical Interval Timer</title>
+  <style>
+    :root {
+      --bg-outer: #04070d;
+      --bg-app: #0b1120;
+      --bg-surface: #131c31;
+      --bg-surface-2: #1c2842;
+      --border: #263554;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #14b8a6; /* Dynamic per-interval accent */
+      --accent-soft: rgba(20, 184, 166, 0.16);
+      --accent-glow: rgba(20, 184, 166, 0.45);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.18);
+      --danger: #ef4444;
+      --success: #22c55e;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, select, textarea {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow-x: hidden;
+    }
+
+    /* Portrait-first phone shell centered cleanly on desktop */
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100vh;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border-left: 1px solid rgba(255, 255, 255, 0.04);
+      border-right: 1px solid rgba(255, 255, 255, 0.04);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Header & Tabs */
+    .app-header {
+      padding: 14px 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.95);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .nav-tabs {
+      display: flex;
+      background: var(--bg-surface);
+      border-radius: 999px;
+      padding: 3px;
+      border: 1px solid var(--border);
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-tab.active {
+      background: var(--accent);
+      color: #061014;
+      box-shadow: 0 2px 10px var(--accent-glow);
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      padding: 14px 16px 24px;
+      gap: 14px;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Active Routine Pill */
+    .routine-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+    }
+
+    .routine-banner-name {
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 72%;
+    }
+
+    .wake-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-secondary);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .wake-badge.on {
+      background: rgba(34, 197, 94, 0.16);
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    /* Primary Timer Card */
+    .timer-hero {
+      background: linear-gradient(180deg, var(--accent-soft) 0%, var(--bg-surface) 60%);
+      border: 2px solid var(--accent);
+      border-radius: var(--radius-lg);
+      padding: 16px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+      box-shadow: 0 0 28px -10px var(--accent-glow);
+    }
+
+    .timer-hero.warning-state {
+      border-color: var(--warning) !important;
+      background: linear-gradient(180deg, var(--warning-soft) 0%, var(--bg-surface) 65%) !important;
+      box-shadow: 0 0 32px -6px rgba(245, 158, 11, 0.55) !important;
+      animation: warningPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes warningPulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.12); }
+    }
+
+    .timer-row-elapsed {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0 4px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .metric-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+    }
+
+    .time-elapsed {
+      font-size: 2.35rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .interval-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      padding-top: 2px;
+    }
+
+    .interval-label-pill {
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      margin-bottom: 4px;
+      transition: color 0.3s ease;
+    }
+
+    .timer-hero.warning-state .interval-label-pill,
+    .timer-hero.warning-state .time-interval {
+      color: var(--warning);
+    }
+
+    .time-interval {
+      font-size: 4.9rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+      line-height: 0.98;
+      color: #ffffff;
+      transition: color 0.25s ease;
+    }
+
+    /* Interval progress bar */
+    .interval-progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .interval-progress-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.12s linear, background 0.3s ease;
+    }
+
+    .timer-hero.warning-state .interval-progress-fill {
+      background: var(--warning);
+    }
+
+    /* (3) Visual Metronome Ring */
+    .metronome-stage {
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .beat-ring-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .beat-ring-outer {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 4px solid rgba(255, 255, 255, 0.1);
+      transition: transform 0.09s ease-out, border-color 0.09s ease-out, box-shadow 0.09s ease-out;
+    }
+
+    .beat-ring-core {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      border: 2px solid var(--accent);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.09s ease-out, background 0.09s ease-out, border-color 0.25s ease;
+    }
+
+    .beat-ring-wrap.pulsing .beat-ring-outer {
+      transform: scale(1.13);
+      border-color: var(--accent);
+      box-shadow: 0 0 26px var(--accent-glow);
+    }
+
+    .beat-ring-wrap.pulsing .beat-ring-core {
+      transform: scale(1.06);
+      background: var(--accent);
+    }
+
+    .beat-ring-wrap.pulsing .bpm-big,
+    .beat-ring-wrap.pulsing .bpm-unit {
+      color: #061014;
+    }
+
+    .beat-ring-wrap.visual-off {
+      opacity: 0.35;
+    }
+
+    .bpm-big {
+      font-size: 1.75rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .bpm-unit {
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* L/R Footstep Stride Alternator */
+    .stride-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stride-lr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .foot-pill {
+      padding: 10px 0;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface-2);
+      text-align: center;
+      font-weight: 900;
+      font-size: 1rem;
+      color: var(--text-muted);
+      transition: all 0.09s ease-out;
+    }
+
+    .foot-pill.active {
+      background: var(--accent);
+      color: #061014;
+      border-color: var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+      transform: scale(1.03);
+    }
+
+    .metronome-toggles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .toggle-chip {
+      border: 1px solid var(--border);
+      background: var(--bg-surface-2);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 8px 6px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.2s ease;
+    }
+
+    .toggle-chip.on {
+      border-color: var(--accent);
+      color: var(--text-primary);
+      background: var(--accent-soft);
+    }
+
+    /* (4) Compact Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .stat-lbl {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Volume Slider Bar */
+    .volume-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .volume-card label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .volume-slider {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .volume-pct {
+      font-size: 0.8rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: right;
+      color: var(--text-primary);
+    }
+
+    /* Controls */
+    .controls-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .btn-primary-large {
+      width: 100%;
+      min-height: 62px;
+      border-radius: var(--radius-lg);
+      border: none;
+      background: var(--accent);
+      color: #061014;
+      font-size: 1.22rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px var(--accent-glow);
+      transition: transform 0.1s ease, filter 0.2s ease, background 0.3s ease;
+    }
+
+    .btn-primary-large:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary-large.paused {
+      background: var(--warning);
+      box-shadow: 0 6px 22px rgba(245, 158, 11, 0.38);
+    }
+
+    .secondary-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-sec {
+      min-height: 46px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-sec:active {
+      transform: scale(0.97);
+      background: var(--bg-surface-2);
+    }
+
+    .btn-sec.danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-sec.finish-mode {
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.14);
+      box-shadow: 0 0 14px -4px rgba(34, 197, 94, 0.45);
+    }
+
+    .btn-sec.finish-mode:active {
+      background: rgba(34, 197, 94, 0.24);
+    }
+
+    /* Scheduler / Routines View */
+    .section-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .routine-select-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    select, input[type="text"], input[type="number"], input[type="email"] {
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+    }
+
+    .routine-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .btn-mini {
+      min-height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-mini.accent {
+      background: var(--accent);
+      color: #061014;
+      border-color: var(--accent);
+    }
+
+    .btn-mini.danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .routine-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      padding: 8px 10px;
+      background: var(--bg-app);
+      border-radius: var(--radius-sm);
+    }
+
+    .interval-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .interval-editor-card {
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-left-width: 5px;
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ie-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ie-index {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      min-width: 22px;
+    }
+
+    .ie-label-input {
+      flex: 1;
+      padding: 8px 10px !important;
+      font-size: 0.88rem !important;
+    }
+
+    .ie-controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .dur-inputs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dur-inputs input {
+      width: 100%;
+      text-align: center;
+      padding: 8px 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bpm-stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bpm-stepper button {
+      width: 34px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      font-weight: 900;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .bpm-stepper input {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      padding: 8px 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ie-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .color-dots {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .color-dot-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .color-dot-btn.selected {
+      border-color: #ffffff;
+      transform: scale(1.18);
+    }
+
+    .ie-order-btns {
+      display: flex;
+      gap: 5px;
+    }
+
+    .ie-icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .ie-icon-btn.del {
+      color: #fca5a5;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .summary-stat {
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      text-align: center;
+    }
+
+    .summary-stat-val {
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-list {
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .summary-row:last-child {
+      border-bottom: none;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid var(--accent);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 200;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 390px) {
+      .time-interval { font-size: 4.1rem; }
+      .beat-ring-wrap { width: 98px; height: 98px; }
+      .beat-ring-core { width: 72px; height: 72px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-dot" id="brandDot"></span>
+        <span>StridePulse</span>
+      </div>
+      <div class="nav-tabs" role="tablist">
+        <button class="nav-tab active" id="tabWorkout" role="tab">Workout</button>
+        <button class="nav-tab" id="tabRoutines" role="tab">Routines</button>
+      </div>
+    </header>
+
+    <!-- WORKOUT SCREEN -->
+    <main class="view active" id="viewWorkout">
+      <div class="routine-banner">
+        <span class="routine-banner-name" id="activeRoutineName">HIIT Pyramid</span>
+        <span class="wake-badge" id="wakeBadge">Wake Lock Off</span>
+      </div>
+
+      <!-- Primary Elements (1) Overall Elapsed & (2) Current Interval Countdown -->
+      <section class="timer-hero" id="timerHero">
+        <div class="timer-row-elapsed">
+          <span class="metric-label">Overall Elapsed</span>
+          <span class="time-elapsed" id="elapsedDisplay">00:00</span>
+        </div>
+
+        <div class="interval-block">
+          <div class="interval-label-pill" id="intervalLabelDisplay">Warmup</div>
+          <div class="time-interval" id="intervalCountdown">02:00</div>
+          <div class="interval-progress-track">
+            <div class="interval-progress-fill" id="intervalProgressFill"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- (3) Visual Metronome & Footstep Alternator -->
+      <section class="metronome-stage">
+        <div class="beat-ring-wrap" id="beatRingWrap">
+          <div class="beat-ring-outer"></div>
+          <div class="beat-ring-core">
+            <span class="bpm-big" id="bpmDisplay">110</span>
+            <span class="bpm-unit">BPM</span>
+          </div>
+        </div>
+
+        <div class="stride-panel">
+          <div class="metric-label" style="text-align:center;">Footstep Pace</div>
+          <div class="stride-lr">
+            <div class="foot-pill" id="footLeft">L</div>
+            <div class="foot-pill" id="footRight">R</div>
+          </div>
+          <div class="metronome-toggles">
+            <button class="toggle-chip on" id="toggleVisualBtn">Visual: ON</button>
+            <button class="toggle-chip on" id="toggleAudioBtn">Click: ON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- (4) Compact Info Section -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="statIntervalPos">1 / 6</div>
+          <div class="stat-lbl">Interval</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statRemaining">5</div>
+          <div class="stat-lbl">Left</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statPace">110</div>
+          <div class="stat-lbl">BPM</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statTimeRemaining">12:00</div>
+          <div class="stat-lbl">Total Left</div>
+        </div>
+      </section>
+
+      <!-- Independent Click Volume -->
+      <section class="volume-card">
+        <label for="clickVolumeSlider">Click Vol</label>
+        <input type="range" id="clickVolumeSlider" class="volume-slider" min="0" max="100" value="75" />
+        <span class="volume-pct" id="clickVolumePct">75%</span>
+      </section>
+
+      <!-- Workout Controls -->
+      <section class="controls-wrap">
+        <button class="btn-primary-large" id="btnStartPause">Start Workout</button>
+        <div class="secondary-controls">
+          <button class="btn-sec" id="btnPrev">← Prev</button>
+          <button class="btn-sec" id="btnNext">Next →</button>
+          <button class="btn-sec danger" id="btnReset">Reset</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- ROUTINES / SCHEDULER SCREEN -->
+    <main class="view" id="viewRoutines">
+      <section class="section-card">
+        <div class="section-title-row">
+          <span class="section-title">Saved Routines</span>
+          <button class="btn-mini accent" id="btnLoadIntoWorkout">Load Workout</button>
+        </div>
+        <div class="routine-select-row">
+          <select id="routineSelect" style="flex:1;"></select>
+        </div>
+        <div class="routine-actions">
+          <button class="btn-mini" id="btnNewRoutine">+ New</button>
+          <button class="btn-mini" id="btnDupRoutine">Duplicate</button>
+          <button class="btn-mini" id="btnRenameRoutine">Rename</button>
+          <button class="btn-mini danger" id="btnDeleteRoutine">Delete</button>
+        </div>
+        <div class="routine-meta-bar">
+          <span id="routineMetaIntervals">6 Intervals</span>
+          <span id="routineMetaDuration">Total: 12:00</span>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="routineDefaultEmailInput">Default Summary Email (Optional)</label>
+          <input type="email" id="routineDefaultEmailInput" placeholder="you@example.com" />
+        </div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-title-row">
+          <span class="section-title">Intervals</span>
+          <button class="btn-mini accent" id="btnAddInterval">+ Add Interval</button>
+        </div>
+        <div class="interval-list" id="intervalEditorList"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- RESET CONFIRMATION MODAL -->
+  <div class="modal-backdrop" id="resetModal">
+    <div class="modal-box">
+      <h2 class="modal-title">Reset Workout?</h2>
+      <p style="margin:0; color:var(--text-secondary); font-size:0.9rem; line-height:1.45;">
+        This will stop the timer and reset your overall elapsed time and interval back to the beginning.
+      </p>
+      <div class="modal-actions">
+        <button class="btn-sec" id="btnCancelReset">Cancel</button>
+        <button class="btn-sec danger" id="btnConfirmReset" style="background:rgba(239,68,68,0.16);">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINISH CONFIRMATION MODAL -->
+  <div class="modal-backdrop" id="finishModal">
+    <div class="modal-box">
+      <h2 class="modal-title">Finish Workout?</h2>
+      <p id="finishModalText" style="margin:0; color:var(--text-secondary); font-size:0.9rem; line-height:1.45;">
+        End this workout early and view your summary?
+      </p>
+      <div class="modal-actions">
+        <button class="btn-sec" id="btnCancelFinish">Cancel</button>
+        <button class="btn-sec" id="btnConfirmFinish" style="background:var(--success); color:#052e16; border-color:var(--success);">Finish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEXT PROMPT MODAL (for New / Rename Routine, avoids browser prompt()) -->
+  <div class="modal-backdrop" id="textPromptModal">
+    <div class="modal-box">
+      <h2 class="modal-title" id="textPromptTitle">Rename Routine</h2>
+      <input type="text" id="textPromptInput" placeholder="Routine name..." />
+      <div class="modal-actions">
+        <button class="btn-sec" id="btnTextPromptCancel">Cancel</button>
+        <button class="btn-sec" id="btnTextPromptSave" style="background:var(--accent); color:#061014; border-color:var(--accent);">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORKOUT COMPLETE SUMMARY MODAL -->
+  <div class="modal-backdrop" id="summaryModal">
+    <div class="modal-box">
+      <div style="text-align:center;">
+        <div style="font-size:0.75rem; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:var(--success);">Session Finished</div>
+        <h2 class="modal-title" style="margin-top:4px;" id="summaryRoutineName">Workout Complete</h2>
+        <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;" id="summaryDate"></div>
+      </div>
+
+      <div class="summary-stats">
+        <div class="summary-stat">
+          <div class="summary-stat-val" id="summaryElapsed">00:00</div>
+          <div class="stat-lbl">Total Elapsed</div>
+        </div>
+        <div class="summary-stat">
+          <div class="summary-stat-val" id="summaryIntervalsCount">0</div>
+          <div class="stat-lbl">Intervals Done</div>
+        </div>
+      </div>
+
+      <div class="summary-list" id="summaryBreakdown"></div>
+
+      <div class="field-group">
+        <label class="field-label" for="summaryEmailInput">Send Summary To</label>
+        <input type="email" id="summaryEmailInput" placeholder="you@example.com" />
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-sec" id="btnEmailSummary" style="background:var(--accent); color:#061014; border-color:var(--accent);">Email Summary</button>
+        <button class="btn-sec" id="btnCopySummary">Copy Summary</button>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-sec" id="btnRestartWorkout">Restart Workout</button>
+        <button class="btn-sec" id="btnBackToRoutines">Back to Routines</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /*************************************************************
+     * StridePulse — Single-File Architecture
+     * 1. Palette & Preloaded Routines
+     * 2. LocalStorage Persistence
+     * 3. Precision Web Audio API Metronome (independent gain)
+     * 4. Screen Wake Lock Manager
+     * 5. High-Precision Workout State Machine
+     * 6. Routines & Interval Scheduler UI
+     * 7. Summary, Mailto Export & Clipboard Copy
+     *************************************************************/
+
+    const ACCENT_PALETTE = [
+      { id: "teal",    hex: "#14b8a6", soft: "rgba(20, 184, 166, 0.16)", glow: "rgba(20, 184, 166, 0.45)" },
+      { id: "cyan",    hex: "#06b6d4", soft: "rgba(6, 182, 212, 0.16)",  glow: "rgba(6, 182, 212, 0.45)" },
+      { id: "violet",  hex: "#8b5cf6", soft: "rgba(139, 92, 246, 0.18)", glow: "rgba(139, 92, 246, 0.45)" },
+      { id: "indigo",  hex: "#6366f1", soft: "rgba(99, 102, 241, 0.18)", glow: "rgba(99, 102, 241, 0.45)" },
+      { id: "emerald", hex: "#10b981", soft: "rgba(16, 185, 129, 0.16)", glow: "rgba(16, 185, 129, 0.45)" },
+      { id: "rose",    hex: "#f43f5e", soft: "rgba(244, 63, 94, 0.16)",  glow: "rgba(244, 63, 94, 0.45)" }
+    ];
+
+    const STORAGE_KEY_ROUTINES = "stridepulse_routines_v1";
+    const STORAGE_KEY_ACTIVE_ID = "stridepulse_active_routine_v1";
+    const STORAGE_KEY_EMAIL = "stridepulse_email_v1";
+    const STORAGE_KEY_SETTINGS = "stridepulse_settings_v1";
+
+    const DEFAULT_ROUTINES = [
+      {
+        id: "r_hiit_pyramid",
+        name: "HIIT Pyramid",
+        intervals: [
+          { id: "i1", label: "Warmup",   minutes: 2, seconds: 0,  bpm: 110, color: "#14b8a6" },
+          { id: "i2", label: "Build",    minutes: 1, seconds: 30, bpm: 130, color: "#06b6d4" },
+          { id: "i3", label: "Sprint",   minutes: 1, seconds: 0,  bpm: 155, color: "#8b5cf6" },
+          { id: "i4", label: "Recovery", minutes: 1, seconds: 0,  bpm: 105, color: "#10b981" },
+          { id: "i5", label: "Sprint",   minutes: 1, seconds: 0,  bpm: 160, color: "#f43f5e" },
+          { id: "i6", label: "Cooldown", minutes: 2, seconds: 0,  bpm: 100, color: "#6366f1" }
+        ]
+      },
+      {
+        id: "r_steady_hills",
+        name: "Steady Hills",
+        intervals: [
+          { id: "s1", label: "Easy Warmup",  minutes: 2, seconds: 0, bpm: 115, color: "#14b8a6" },
+          { id: "s2", label: "Rolling Hill", minutes: 3, seconds: 0, bpm: 125, color: "#06b6d4" },
+          { id: "s3", label: "Steep Climb",  minutes: 2, seconds: 0, bpm: 135, color: "#8b5cf6" },
+          { id: "s4", label: "Crest Push",   minutes: 1, seconds: 0, bpm: 145, color: "#f43f5e" },
+          { id: "s5", label: "Descent",      minutes: 2, seconds: 0, bpm: 115, color: "#10b981" }
+        ]
+      },
+      {
+        id: "r_quick_10",
+        name: "Quick 10-Min Burn",
+        intervals: [
+          { id: "q1", label: "Warmup",   minutes: 1, seconds: 30, bpm: 115, color: "#14b8a6" },
+          { id: "q2", label: "Push",     minutes: 1, seconds: 30, bpm: 140, color: "#06b6d4" },
+          { id: "q3", label: "Recovery", minutes: 1, seconds: 0,  bpm: 110, color: "#10b981" },
+          { id: "q4", label: "Push",     minutes: 1, seconds: 30, bpm: 145, color: "#8b5cf6" },
+          { id: "q5", label: "All-Out",  minutes: 1, seconds: 0,  bpm: 165, color: "#f43f5e" },
+          { id: "q6", label: "Recovery", minutes: 1, seconds: 0,  bpm: 110, color: "#10b981" },
+          { id: "q7", label: "Sprint",   minutes: 1, seconds: 0,  bpm: 155, color: "#6366f1" },
+          { id: "q8", label: "Cooldown", minutes: 1, seconds: 30, bpm: 100, color: "#14b8a6" }
+        ]
+      }
+    ];
+
+    /* ---------- Helpers ---------- */
+    const uid = () => "id_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+    function formatMMSS(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+
+    function intervalDurationSec(iv) {
+      return Math.max(1, (parseInt(iv.minutes, 10) || 0) * 60 + (parseInt(iv.seconds, 10) || 0));
+    }
+
+    function routineTotalSec(routine) {
+      if (!routine || !routine.intervals) return 0;
+      return routine.intervals.reduce((acc, iv) => acc + intervalDurationSec(iv), 0);
+    }
+
+    function snapBpm(val) {
+      const n = parseInt(val, 10) || 110;
+      const clamped = Math.min(200, Math.max(60, n));
+      return Math.round(clamped / 5) * 5;
+    }
+
+    function getPaletteForHex(hex) {
+      return ACCENT_PALETTE.find(p => p.hex.toLowerCase() === (hex || "").toLowerCase()) || ACCENT_PALETTE[0];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    /* ---------- Application State ---------- */
+    let routines = [];
+    let activeRoutineId = "";
+    let editorRoutineId = "";
+
+    let settings = {
+      visualOn: true,
+      audioOn: true,
+      clickVolume: 75 // 0 - 100
+    };
+
+    // Workout runtime state
+    let workoutStatus = "idle"; // idle | running | paused | complete
+    let currentIntervalIdx = 0;
+    let intervalElapsedMs = 0;
+    let overallElapsedMs = 0;
+    let lastFrameTime = null;
+    let rafId = null;
+    let lastWarningBeepSec = null;
+
+    // Wake Lock
+    let wakeLockSentinel = null;
+
+    // Metronome Audio Engine (Web Audio API Lookahead Scheduler)
+    let audioCtx = null;
+    let masterGain = null;
+    let nextBeatTime = 0;
+    let beatStepIndex = 0; // toggles L / R
+    let schedulerTimerId = null;
+    const LOOKAHEAD_MS = 25;
+    const SCHEDULE_AHEAD_SEC = 0.12;
+
+    /* ---------- Persistence ---------- */
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_ROUTINES);
+        routines = saved ? JSON.parse(saved) : structuredClone(DEFAULT_ROUTINES);
+        if (!Array.isArray(routines) || routines.length === 0) {
+          routines = structuredClone(DEFAULT_ROUTINES);
+        }
+      } catch {
+        routines = structuredClone(DEFAULT_ROUTINES);
+      }
+
+      activeRoutineId = localStorage.getItem(STORAGE_KEY_ACTIVE_ID) || routines[0].id;
+      if (!routines.some(r => r.id === activeRoutineId)) {
+        activeRoutineId = routines[0].id;
+      }
+      editorRoutineId = activeRoutineId;
+
+      try {
+        const s = JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS));
+        if (s) settings = { ...settings, ...s };
+      } catch {}
+
+      document.getElementById("clickVolumeSlider").value = settings.clickVolume;
+      document.getElementById("clickVolumePct").textContent = `${settings.clickVolume}%`;
+      updateToggleButtons();
+
+      const savedEmail = localStorage.getItem(STORAGE_KEY_EMAIL) || "";
+      document.getElementById("summaryEmailInput").value = savedEmail;
+    }
+
+    function saveRoutines() {
+      localStorage.setItem(STORAGE_KEY_ROUTINES, JSON.stringify(routines));
+      localStorage.setItem(STORAGE_KEY_ACTIVE_ID, activeRoutineId);
+    }
+
+    function saveSettings() {
+      localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+    }
+
+    function getActiveRoutine() {
+      return routines.find(r => r.id === activeRoutineId) || routines[0];
+    }
+
+    function getEditorRoutine() {
+      return routines.find(r => r.id === editorRoutineId) || routines[0];
+    }
+
+    /* ---------- Audio Engine ---------- */
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioCtx = new AudioContextClass();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = settings.audioOn ? (settings.clickVolume / 100) : 0;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function applyClickGain() {
+      if (!masterGain || !audioCtx) return;
+      const target = settings.audioOn ? (settings.clickVolume / 100) : 0;
+      masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.015);
+    }
+
+    // Crisp, non-fatiguing woodblock/click burst (mixes cleanly with podcasts/music)
+    function scheduleClickSound(time, isLeftFoot) {
+      if (!audioCtx || !masterGain || !settings.audioOn || settings.clickVolume <= 0) return;
+
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+
+      // Subtle pitch alternation for L vs R footstep feel
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(isLeftFoot ? 1050 : 880, time);
+      osc.frequency.exponentialRampToValueAtTime(isLeftFoot ? 420 : 350, time + 0.032);
+
+      env.gain.setValueAtTime(0.001, time);
+      env.gain.linearRampToValueAtTime(0.85, time + 0.003);
+      env.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+
+      osc.connect(env);
+      env.connect(masterGain);
+      osc.start(time);
+      osc.stop(time + 0.05);
+    }
+
+    function scheduleVisualBeat(time, isLeftFoot) {
+      const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
+      setTimeout(() => {
+        if (workoutStatus !== "running") return;
+        const ring = document.getElementById("beatRingWrap");
+        const footL = document.getElementById("footLeft");
+        const footR = document.getElementById("footRight");
+
+        if (settings.visualOn) {
+          ring.classList.add("pulsing");
+          setTimeout(() => ring.classList.remove("pulsing"), 110);
+        }
+        footL.classList.toggle("active", isLeftFoot);
+        footR.classList.toggle("active", !isLeftFoot);
+      }, delayMs);
+    }
+
+    function metronomeScheduler() {
+      if (workoutStatus !== "running" || !audioCtx) return;
+      const routine = getActiveRoutine();
+      const iv = routine.intervals[currentIntervalIdx];
+      if (!iv) return;
+
+      const bpm = snapBpm(iv.bpm);
+      const secPerBeat = 60.0 / bpm;
+
+      while (nextBeatTime < audioCtx.currentTime + SCHEDULE_AHEAD_SEC) {
+        const isLeft = (beatStepIndex % 2 === 0);
+        scheduleClickSound(nextBeatTime, isLeft);
+        scheduleVisualBeat(nextBeatTime, isLeft);
+        nextBeatTime += secPerBeat;
+        beatStepIndex++;
+      }
+    }
+
+    function startMetronome() {
+      initAudio();
+      applyClickGain();
+      if (!audioCtx) return;
+      nextBeatTime = audioCtx.currentTime + 0.03;
+      stopMetronomeTimer();
+      schedulerTimerId = setInterval(metronomeScheduler, LOOKAHEAD_MS);
+    }
+
+    function stopMetronomeTimer() {
+      if (schedulerTimerId) {
+        clearInterval(schedulerTimerId);
+        schedulerTimerId = null;
+      }
+      document.getElementById("beatRingWrap").classList.remove("pulsing");
+      document.getElementById("footLeft").classList.remove("active");
+      document.getElementById("footRight").classList.remove("active");
+    }
+
+    /* ---------- Wake Lock ---------- */
+    async function requestWakeLock() {
+      const badge = document.getElementById("wakeBadge");
+      if (!("wakeLock" in navigator)) {
+        badge.textContent = "Wake N/A";
+        return;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        badge.textContent = "Screen Awake";
+        badge.classList.add("on");
+        wakeLockSentinel.addEventListener("release", () => {
+          badge.textContent = "Wake Lock Off";
+          badge.classList.remove("on");
+        });
+      } catch {
+        badge.textContent = "Wake Lock Off";
+        badge.classList.remove("on");
+      }
+    }
+
+    function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && workoutStatus === "running") {
+        requestWakeLock();
+      }
+    });
+
+    /* ---------- Theme & Workout UI Rendering ---------- */
+    function applyIntervalTheme(colorHex) {
+      const pal = getPaletteForHex(colorHex);
+      document.documentElement.style.setProperty("--accent", pal.hex);
+      document.documentElement.style.setProperty("--accent-soft", pal.soft);
+      document.documentElement.style.setProperty("--accent-glow", pal.glow);
+    }
+
+    function renderWorkoutUI() {
+      const routine = getActiveRoutine();
+      const intervals = routine.intervals;
+      const totalRoutineMs = routineTotalSec(routine) * 1000;
+
+      document.getElementById("activeRoutineName").textContent = routine.name;
+
+      const iv = intervals[currentIntervalIdx] || intervals[0];
+      if (!iv) return;
+
+      const ivTotalSec = intervalDurationSec(iv);
+      const ivTotalMs = ivTotalSec * 1000;
+      const ivRemainMs = Math.max(0, ivTotalMs - intervalElapsedMs);
+      const ivRemainSecCeil = Math.ceil(ivRemainMs / 1000);
+
+      // Dynamic interval color
+      applyIntervalTheme(iv.color);
+
+      // Warning color shift during final 5 seconds
+      const hero = document.getElementById("timerHero");
+      const inWarning = (workoutStatus === "running" || workoutStatus === "paused") && ivRemainSecCeil <= 5 && ivRemainSecCeil > 0;
+      hero.classList.toggle("warning-state", inWarning);
+
+      // (1) Overall Elapsed (MM:SS)
+      document.getElementById("elapsedDisplay").textContent = formatMMSS(overallElapsedMs / 1000);
+
+      // (2) Current Interval Countdown (MM:SS)
+      document.getElementById("intervalLabelDisplay").textContent = iv.label || `Interval ${currentIntervalIdx + 1}`;
+      document.getElementById("intervalCountdown").textContent = formatMMSS(ivRemainSecCeil);
+
+      const pctRemaining = Math.max(0, Math.min(100, (ivRemainMs / ivTotalMs) * 100));
+      document.getElementById("intervalProgressFill").style.width = `${pctRemaining}%`;
+
+      // (3) BPM Display
+      const bpm = snapBpm(iv.bpm);
+      document.getElementById("bpmDisplay").textContent = bpm;
+
+      // (4) Smaller Info Grid
+      document.getElementById("statIntervalPos").textContent = `${currentIntervalIdx + 1} / ${intervals.length}`;
+      document.getElementById("statRemaining").textContent = Math.max(0, intervals.length - (currentIntervalIdx + 1));
+      document.getElementById("statPace").textContent = bpm;
+
+      // Compute exact total remaining from current interval onward
+      let totalRemainMs = ivRemainMs;
+      for (let i = currentIntervalIdx + 1; i < intervals.length; i++) {
+        totalRemainMs += intervalDurationSec(intervals[i]) * 1000;
+      }
+      document.getElementById("statTimeRemaining").textContent = formatMMSS(Math.ceil(totalRemainMs / 1000));
+
+      // Main Start/Pause button state
+      const btn = document.getElementById("btnStartPause");
+      if (workoutStatus === "running") {
+        btn.textContent = "Pause";
+        btn.classList.add("paused");
+      } else if (workoutStatus === "paused") {
+        btn.textContent = "Resume";
+        btn.classList.remove("paused");
+      } else {
+        btn.textContent = "Start Workout";
+        btn.classList.remove("paused");
+      }
+
+      // Dynamic "Next" / "Finish" button state on the final interval
+      const nextBtn = document.getElementById("btnNext");
+      const isFinalInterval = currentIntervalIdx >= intervals.length - 1;
+      if (isFinalInterval) {
+        nextBtn.textContent = "✓ Finish";
+        nextBtn.classList.add("finish-mode");
+      } else {
+        nextBtn.textContent = "Next →";
+        nextBtn.classList.remove("finish-mode");
+      }
+    }
+
+    function updateToggleButtons() {
+      const vBtn = document.getElementById("toggleVisualBtn");
+      const aBtn = document.getElementById("toggleAudioBtn");
+      vBtn.classList.toggle("on", settings.visualOn);
+      vBtn.textContent = `Visual: ${settings.visualOn ? "ON" : "OFF"}`;
+      aBtn.classList.toggle("on", settings.audioOn);
+      aBtn.textContent = `Click: ${settings.audioOn ? "ON" : "OFF"}`;
+      document.getElementById("beatRingWrap").classList.toggle("visual-off", !settings.visualOn);
+    }
+
+    /* ---------- Timer Loop ---------- */
+    function tick(now) {
+      if (workoutStatus !== "running") return;
+      if (lastFrameTime === null) lastFrameTime = now;
+      const dt = Math.min(250, now - lastFrameTime);
+      lastFrameTime = now;
+
+      const routine = getActiveRoutine();
+      const iv = routine.intervals[currentIntervalIdx];
+      if (!iv) return finishWorkout();
+
+      overallElapsedMs += dt;
+      intervalElapsedMs += dt;
+
+      const ivTotalMs = intervalDurationSec(iv) * 1000;
+      if (intervalElapsedMs >= ivTotalMs) {
+        const overflow = intervalElapsedMs - ivTotalMs;
+        if (currentIntervalIdx < routine.intervals.length - 1) {
+          currentIntervalIdx++;
+          intervalElapsedMs = overflow;
+          lastWarningBeepSec = null;
+        } else {
+          intervalElapsedMs = ivTotalMs;
+          finishWorkout();
+          return;
+        }
+      }
+
+      renderWorkoutUI();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startOrToggleWorkout() {
+      if (workoutStatus === "running") {
+        // Pause cleanly
+        workoutStatus = "paused";
+        cancelAnimationFrame(rafId);
+        stopMetronomeTimer();
+        lastFrameTime = null;
+        renderWorkoutUI();
+      } else {
+        if (workoutStatus === "complete") {
+          resetWorkoutState();
+        }
+        workoutStatus = "running";
+        lastFrameTime = performance.now();
+        startMetronome();
+        requestWakeLock();
+        rafId = requestAnimationFrame(tick);
+        renderWorkoutUI();
+      }
+    }
+
+    function resetWorkoutState() {
+      workoutStatus = "idle";
+      cancelAnimationFrame(rafId);
+      stopMetronomeTimer();
+      releaseWakeLock();
+      currentIntervalIdx = 0;
+      intervalElapsedMs = 0;
+      overallElapsedMs = 0;
+      beatStepIndex = 0;
+      lastFrameTime = null;
+      lastWarningBeepSec = null;
+      renderWorkoutUI();
+    }
+
+    function jumpToInterval(delta) {
+      const routine = getActiveRoutine();
+      const target = currentIntervalIdx + delta;
+      if (target < 0 || target >= routine.intervals.length) return;
+      currentIntervalIdx = target;
+      intervalElapsedMs = 0;
+      beatStepIndex = 0;
+      if (workoutStatus === "running" && audioCtx) {
+        nextBeatTime = audioCtx.currentTime + 0.03;
+      }
+      renderWorkoutUI();
+    }
+
+    function finishWorkout() {
+      workoutStatus = "complete";
+      cancelAnimationFrame(rafId);
+      stopMetronomeTimer();
+      releaseWakeLock();
+      renderWorkoutUI();
+      openSummaryModal();
+    }
+
+    /* ---------- Summary & Email Export ---------- */
+    let lastSummaryText = "";
+
+    function buildSummaryText() {
+      const routine = getActiveRoutine();
+      const dateStr = new Date().toLocaleString();
+      const lines = [
+        `StridePulse Workout Summary`,
+        `Routine: ${routine.name}`,
+        `Date: ${dateStr}`,
+        `Total Time Elapsed: ${formatMMSS(overallElapsedMs / 1000)}`,
+        `Intervals Completed: ${routine.intervals.length}`,
+        ``,
+        `Interval Breakdown:`
+      ];
+      routine.intervals.forEach((iv, idx) => {
+        lines.push(`${idx + 1}. ${iv.label || "Interval"} — ${formatMMSS(intervalDurationSec(iv))} @ ${snapBpm(iv.bpm)} BPM`);
+      });
+      return lines.join("\n");
+    }
+
+    function openSummaryModal() {
+      const routine = getActiveRoutine();
+      document.getElementById("summaryRoutineName").textContent = routine.name;
+      document.getElementById("summaryDate").textContent = new Date().toLocaleString();
+      document.getElementById("summaryElapsed").textContent = formatMMSS(overallElapsedMs / 1000);
+      document.getElementById("summaryIntervalsCount").textContent = routine.intervals.length;
+
+      // Pre-fill "Send Summary To" with this routine's defaultEmail (or fallback to last saved email)
+      const fallbackEmail = localStorage.getItem(STORAGE_KEY_EMAIL) || "";
+      document.getElementById("summaryEmailInput").value = (routine.defaultEmail || fallbackEmail).trim();
+
+      const listEl = document.getElementById("summaryBreakdown");
+      listEl.innerHTML = "";
+      routine.intervals.forEach((iv, idx) => {
+        const row = document.createElement("div");
+        row.className = "summary-row";
+        row.innerHTML = `
+          <span><strong>${idx + 1}.</strong> ${escapeHtml(iv.label || "Interval")}</span>
+          <span style="color:var(--text-secondary); font-variant-numeric:tabular-nums;">${formatMMSS(intervalDurationSec(iv))} • ${snapBpm(iv.bpm)} BPM</span>
+        `;
+        listEl.appendChild(row);
+      });
+
+      lastSummaryText = buildSummaryText();
+      document.getElementById("summaryModal").classList.add("open");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    /* ---------- Routines / Scheduler UI ---------- */
+    function renderRoutineSelect() {
+      const sel = document.getElementById("routineSelect");
+      sel.innerHTML = "";
+      routines.forEach(r => {
+        const opt = document.createElement("option");
+        opt.value = r.id;
+        opt.textContent = r.name;
+        if (r.id === editorRoutineId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderScheduler() {
+      renderRoutineSelect();
+      const routine = getEditorRoutine();
+      if (!routine) return;
+
+      document.getElementById("routineMetaIntervals").textContent = `${routine.intervals.length} Interval${routine.intervals.length === 1 ? "" : "s"}`;
+      document.getElementById("routineMetaDuration").textContent = `Total: ${formatMMSS(routineTotalSec(routine))}`;
+      document.getElementById("routineDefaultEmailInput").value = routine.defaultEmail || "";
+
+      const list = document.getElementById("intervalEditorList");
+      list.innerHTML = "";
+
+      routine.intervals.forEach((iv, idx) => {
+        const card = document.createElement("div");
+        card.className = "interval-editor-card";
+        card.style.borderLeftColor = iv.color || ACCENT_PALETTE[0].hex;
+
+        const colorDotsHtml = ACCENT_PALETTE.map(p => `
+          <button type="button" class="color-dot-btn ${p.hex === iv.color ? "selected" : ""}"
+            style="background:${p.hex};" data-action="color" data-idx="${idx}" data-color="${p.hex}"
+            title="${p.id}"></button>
+        `).join("");
+
+        card.innerHTML = `
+          <div class="ie-top">
+            <span class="ie-index">#${idx + 1}</span>
+            <input type="text" class="ie-label-input" value="${escapeHtml(iv.label)}" data-action="label" data-idx="${idx}" placeholder="Label (e.g. Sprint)" />
+          </div>
+          <div class="ie-controls-grid">
+            <div class="field-group">
+              <span class="field-label">Duration (MM:SS)</span>
+              <div class="dur-inputs">
+                <input type="number" min="0" max="59" value="${iv.minutes}" data-action="min" data-idx="${idx}" />
+                <span style="font-weight:800; color:var(--text-muted);">:</span>
+                <input type="number" min="0" max="59" value="${iv.seconds}" data-action="sec" data-idx="${idx}" />
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">Pace (BPM, step 5)</span>
+              <div class="bpm-stepper">
+                <button type="button" data-action="bpm-minus" data-idx="${idx}">-</button>
+                <input type="number" min="60" max="200" step="5" value="${snapBpm(iv.bpm)}" data-action="bpm-val" data-idx="${idx}" />
+                <button type="button" data-action="bpm-plus" data-idx="${idx}">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="ie-bottom">
+            <div class="color-dots">${colorDotsHtml}</div>
+            <div class="ie-order-btns">
+              <button type="button" class="ie-icon-btn" data-action="up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Move Up">↑</button>
+              <button type="button" class="ie-icon-btn" data-action="down" data-idx="${idx}" ${idx === routine.intervals.length - 1 ? "disabled" : ""} title="Move Down">↓</button>
+              <button type="button" class="ie-icon-btn del" data-action="delete" data-idx="${idx}" title="Delete Interval">✕</button>
+            </div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function openTextPrompt(title, defaultVal, onSave) {
+      const modal = document.getElementById("textPromptModal");
+      const input = document.getElementById("textPromptInput");
+      document.getElementById("textPromptTitle").textContent = title;
+      input.value = defaultVal || "";
+      modal.classList.add("open");
+      setTimeout(() => input.focus(), 50);
+
+      const saveBtn = document.getElementById("btnTextPromptSave");
+      const cancelBtn = document.getElementById("btnTextPromptCancel");
+
+      const cleanup = () => {
+        modal.classList.remove("open");
+        saveBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = cleanup;
+      saveBtn.onclick = () => {
+        const val = input.value.trim();
+        if (val) onSave(val);
+        cleanup();
+      };
+    }
+
+    function switchTab(tabName) {
+      const isWorkout = tabName === "workout";
+      document.getElementById("tabWorkout").classList.toggle("active", isWorkout);
+      document.getElementById("tabRoutines").classList.toggle("active", !isWorkout);
+      document.getElementById("viewWorkout").classList.toggle("active", isWorkout);
+      document.getElementById("viewRoutines").classList.toggle("active", !isWorkout);
+      if (!isWorkout) renderScheduler();
+      else renderWorkoutUI();
+    }
+
+    /* ---------- Event Binding ---------- */
+    function bindEvents() {
+      // Navigation tabs
+      document.getElementById("tabWorkout").addEventListener("click", () => switchTab("workout"));
+      document.getElementById("tabRoutines").addEventListener("click", () => switchTab("routines"));
+
+      // Workout controls
+      document.getElementById("btnStartPause").addEventListener("click", startOrToggleWorkout);
+      document.getElementById("btnPrev").addEventListener("click", () => jumpToInterval(-1));
+      document.getElementById("btnNext").addEventListener("click", () => {
+        const routine = getActiveRoutine();
+        const isFinalInterval = currentIntervalIdx >= routine.intervals.length - 1;
+        if (isFinalInterval) {
+          const iv = routine.intervals[currentIntervalIdx];
+          const ivTotalMs = intervalDurationSec(iv) * 1000;
+          const ivRemainSec = Math.ceil(Math.max(0, ivTotalMs - intervalElapsedMs) / 1000);
+          document.getElementById("finishModalText").textContent =
+            `Elapsed: ${formatMMSS(overallElapsedMs / 1000)} • Remaining in final interval: ${formatMMSS(ivRemainSec)}. End now and view your Workout Complete summary?`;
+          document.getElementById("finishModal").classList.add("open");
+        } else {
+          jumpToInterval(1);
+        }
+      });
+
+      document.getElementById("btnCancelFinish").addEventListener("click", () => {
+        document.getElementById("finishModal").classList.remove("open");
+      });
+      document.getElementById("btnConfirmFinish").addEventListener("click", () => {
+        document.getElementById("finishModal").classList.remove("open");
+        finishWorkout();
+      });
+
+      document.getElementById("btnReset").addEventListener("click", () => {
+        document.getElementById("resetModal").classList.add("open");
+      });
+      document.getElementById("btnCancelReset").addEventListener("click", () => {
+        document.getElementById("resetModal").classList.remove("open");
+      });
+      document.getElementById("btnConfirmReset").addEventListener("click", () => {
+        document.getElementById("resetModal").classList.remove("open");
+        resetWorkoutState();
+        showToast("Workout reset");
+      });
+
+      // Visual & Audio Toggles
+      document.getElementById("toggleVisualBtn").addEventListener("click", () => {
+        settings.visualOn = !settings.visualOn;
+        saveSettings();
+        updateToggleButtons();
+      });
+
+      document.getElementById("toggleAudioBtn").addEventListener("click", () => {
+        settings.audioOn = !settings.audioOn;
+        saveSettings();
+        initAudio();
+        applyClickGain();
+        updateToggleButtons();
+      });
+
+      // Independent Click Volume Slider
+      document.getElementById("clickVolumeSlider").addEventListener("input", (e) => {
+        settings.clickVolume = parseInt(e.target.value, 10);
+        document.getElementById("clickVolumePct").textContent = `${settings.clickVolume}%`;
+        saveSettings();
+        applyClickGain();
+      });
+
+      // Routine selector & actions
+      document.getElementById("routineSelect").addEventListener("change", (e) => {
+        editorRoutineId = e.target.value;
+        renderScheduler();
+      });
+
+      document.getElementById("routineDefaultEmailInput").addEventListener("input", (e) => {
+        const r = getEditorRoutine();
+        if (!r) return;
+        r.defaultEmail = e.target.value.trim();
+        saveRoutines();
+      });
+
+      document.getElementById("btnLoadIntoWorkout").addEventListener("click", () => {
+        activeRoutineId = editorRoutineId;
+        saveRoutines();
+        resetWorkoutState();
+        switchTab("workout");
+        showToast(`Loaded "${getActiveRoutine().name}"`);
+      });
+
+      document.getElementById("btnNewRoutine").addEventListener("click", () => {
+        openTextPrompt("New Routine Name", "My Elliptical Routine", (name) => {
+          const newR = {
+            id: uid(),
+            name,
+            defaultEmail: "",
+            intervals: [
+              { id: uid(), label: "Warmup", minutes: 2, seconds: 0, bpm: 110, color: ACCENT_PALETTE[0].hex },
+              { id: uid(), label: "Interval", minutes: 1, seconds: 0, bpm: 140, color: ACCENT_PALETTE[2].hex }
+            ]
+          };
+          routines.push(newR);
+          editorRoutineId = newR.id;
+          saveRoutines();
+          renderScheduler();
+          showToast("Routine created");
+        });
+      });
+
+      document.getElementById("btnDupRoutine").addEventListener("click", () => {
+        const src = getEditorRoutine();
+        const copy = structuredClone(src);
+        copy.id = uid();
+        copy.name = `${src.name} (Copy)`;
+        copy.intervals.forEach(iv => iv.id = uid());
+        routines.push(copy);
+        editorRoutineId = copy.id;
+        saveRoutines();
+        renderScheduler();
+        showToast("Routine duplicated");
+      });
+
+      document.getElementById("btnRenameRoutine").addEventListener("click", () => {
+        const src = getEditorRoutine();
+        openTextPrompt("Rename Routine", src.name, (newName) => {
+          src.name = newName;
+          saveRoutines();
+          renderScheduler();
+          renderWorkoutUI();
+          showToast("Routine renamed");
+        });
+      });
+
+      document.getElementById("btnDeleteRoutine").addEventListener("click", () => {
+        if (routines.length <= 1) {
+          showToast("Keep at least one routine");
+          return;
+        }
+        routines = routines.filter(r => r.id !== editorRoutineId);
+        editorRoutineId = routines[0].id;
+        if (activeRoutineId !== editorRoutineId && !routines.some(r => r.id === activeRoutineId)) {
+          activeRoutineId = routines[0].id;
+        }
+        saveRoutines();
+        renderScheduler();
+        renderWorkoutUI();
+        showToast("Routine deleted");
+      });
+
+      document.getElementById("btnAddInterval").addEventListener("click", () => {
+        const r = getEditorRoutine();
+        const color = ACCENT_PALETTE[r.intervals.length % ACCENT_PALETTE.length].hex;
+        r.intervals.push({
+          id: uid(),
+          label: "Interval",
+          minutes: 1,
+          seconds: 0,
+          bpm: 130,
+          color
+        });
+        saveRoutines();
+        renderScheduler();
+      });
+
+      // Delegated Interval Editor Events
+      const editorList = document.getElementById("intervalEditorList");
+      editorList.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const idx = parseInt(btn.dataset.idx, 10);
+        const r = getEditorRoutine();
+        const iv = r.intervals[idx];
+        if (!iv) return;
+
+        if (action === "bpm-minus") {
+          iv.bpm = snapBpm(iv.bpm - 5);
+        } else if (action === "bpm-plus") {
+          iv.bpm = snapBpm(iv.bpm + 5);
+        } else if (action === "color") {
+          iv.color = btn.dataset.color;
+        } else if (action === "up" && idx > 0) {
+          [r.intervals[idx - 1], r.intervals[idx]] = [r.intervals[idx], r.intervals[idx - 1]];
+        } else if (action === "down" && idx < r.intervals.length - 1) {
+          [r.intervals[idx + 1], r.intervals[idx]] = [r.intervals[idx], r.intervals[idx + 1]];
+        } else if (action === "delete") {
+          if (r.intervals.length <= 1) {
+            showToast("Need at least 1 interval");
+            return;
+          }
+          r.intervals.splice(idx, 1);
+        }
+        saveRoutines();
+        renderScheduler();
+        if (r.id === activeRoutineId) renderWorkoutUI();
+      });
+
+      editorList.addEventListener("change", (e) => {
+        const input = e.target.closest("input[data-action]");
+        if (!input) return;
+        const action = input.dataset.action;
+        const idx = parseInt(input.dataset.idx, 10);
+        const r = getEditorRoutine();
+        const iv = r.intervals[idx];
+        if (!iv) return;
+
+        if (action === "label") iv.label = input.value;
+        if (action === "min") iv.minutes = Math.max(0, Math.min(59, parseInt(input.value, 10) || 0));
+        if (action === "sec") iv.seconds = Math.max(0, Math.min(59, parseInt(input.value, 10) || 0));
+        if (action === "bpm-val") iv.bpm = snapBpm(input.value);
+
+        saveRoutines();
+        renderScheduler();
+        if (r.id === activeRoutineId) renderWorkoutUI();
+      });
+
+      // Summary Modal Actions
+      document.getElementById("summaryEmailInput").addEventListener("change", (e) => {
+        localStorage.setItem(STORAGE_KEY_EMAIL, e.target.value.trim());
+      });
+
+      document.getElementById("btnEmailSummary").addEventListener("click", () => {
+        const email = document.getElementById("summaryEmailInput").value.trim();
+        localStorage.setItem(STORAGE_KEY_EMAIL, email);
+        const subject = encodeURIComponent(`StridePulse Summary: ${getActiveRoutine().name}`);
+        const body = encodeURIComponent(lastSummaryText);
+        window.location.href = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+      });
+
+      document.getElementById("btnCopySummary").addEventListener("click", () => {
+        const ta = document.createElement("textarea");
+        ta.value = lastSummaryText;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Summary copied!");
+        } catch {
+          showToast("Could not copy");
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById("btnRestartWorkout").addEventListener("click", () => {
+        document.getElementById("summaryModal").classList.remove("open");
+        resetWorkoutState();
+        startOrToggleWorkout();
+      });
+
+      document.getElementById("btnBackToRoutines").addEventListener("click", () => {
+        document.getElementById("summaryModal").classList.remove("open");
+        resetWorkoutState();
+        switchTab("routines");
+      });
+    }
+
+    /* ---------- Boot ---------- */
+    window.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      bindEvents();
+      renderWorkoutUI();
+    });
+  </script>
+</body>
+</html>
